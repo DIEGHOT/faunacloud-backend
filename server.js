@@ -2,7 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const swaggerUi = require('swagger-ui-express');
 require('dotenv').config();
-const pool = require('./config/db'); 
+const pool = require('./config/db');
 
 // Importación de rutas
 const authRoutes = require('./routes/authRoutes');
@@ -14,25 +14,29 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Middlewares
-app.use(cors()); 
-app.use(express.json()); 
+app.use(cors({
+  origin: process.env.CORS_ORIGIN || true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+}));
+app.use(express.json());
 
-// Rutas de la API
-app.use('/api/auth', authRoutes);
-app.use('/api/usuarios', userRoutes);
-app.use('/api/servicios', servicioRoutes);
-app.use('/api/citas', citaRoutes);
+// Rutas de la API v1
+app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/usuarios', userRoutes);
+app.use('/api/v1/servicios', servicioRoutes);
+app.use('/api/v1/citas', citaRoutes);
 
-// Configuración de Swagger
+// Configuración de Swagger (URL relativa para funcionar en AWS y cualquier PC)
 const swaggerDocument = {
   openapi: '3.0.0',
   info: {
-    title: 'FaunaCloud API',
+    title: 'FaunaCloud API v1',
     version: '1.0.0',
-    description: 'Documentación de la API de FaunaCloud para la gestión de servicios veterinarios.'
+    description: 'Documentación de la API v1 de FaunaCloud. Reglas: el registro público (/api/v1/auth/register) siempre asigna rol cliente; la creación administrativa (/api/v1/usuarios) permite asignar rol admin o cliente; la edición (PUT /api/v1/usuarios/{id}) actualiza la contraseña solo si se envía.'
   },
   servers: [
-    { url: `http://localhost:${PORT}` }
+    { url: '/', description: 'Servidor actual (dinámico según host)' }
   ],
   components: {
     securitySchemes: {
@@ -44,16 +48,18 @@ const swaggerDocument = {
     }
   },
   paths: {
-    '/api/auth/register': {
+    '/api/v1/auth/register': {
       post: {
         tags: ['Autenticación'],
-        summary: 'Registra un nuevo usuario (Rol cliente por defecto)',
+        summary: 'Registro público de usuario (siempre asigna rol cliente)',
+        description: 'Por seguridad, el registro público ignora cualquier rol enviado y asigna siempre el rol cliente.',
         requestBody: {
           required: true,
           content: {
             'application/json': {
               schema: {
                 type: 'object',
+                required: ['email', 'password'],
                 properties: {
                   email: { type: 'string', example: 'cliente@faunacloud.cl' },
                   password: { type: 'string', example: 'Cliente123!' }
@@ -63,21 +69,23 @@ const swaggerDocument = {
           }
         },
         responses: {
-          201: { description: 'Usuario registrado exitosamente' },
+          201: { description: 'Usuario registrado exitosamente con rol cliente' },
+          400: { description: 'Faltan campos obligatorios' },
           500: { description: 'Error al registrar el usuario' }
         }
       }
     },
-    '/api/auth/login': {
+    '/api/v1/auth/login': {
       post: {
         tags: ['Autenticación'],
-        summary: 'Inicia sesión y devuelve un JWT',
+        summary: 'Inicia sesión y devuelve un JWT válido por 2 horas',
         requestBody: {
           required: true,
           content: {
             'application/json': {
               schema: {
                 type: 'object',
+                required: ['email', 'password'],
                 properties: {
                   email: { type: 'string', example: 'admin@faunacloud.cl' },
                   password: { type: 'string', example: 'Admin123!' }
@@ -92,23 +100,52 @@ const swaggerDocument = {
         }
       }
     },
-    '/api/usuarios': {
+    '/api/v1/usuarios': {
       get: {
         tags: ['Usuarios (Admin)'],
-        summary: 'Obtiene la lista de usuarios (Solo Administrador)',
-        security: [ { bearerAuth: [] } ],
+        summary: 'Lista todos los usuarios (Solo Administrador)',
+        security: [{ bearerAuth: [] }],
         responses: {
           200: { description: 'Lista de usuarios obtenida' },
           401: { description: 'No autorizado' },
           403: { description: 'Acceso denegado (Rol insuficiente)' }
         }
+      },
+      post: {
+        tags: ['Usuarios (Admin)'],
+        summary: 'Crea un nuevo usuario con rol definido (Solo Administrador)',
+        description: 'Permite al administrador crear cuentas asignando rol admin o cliente.',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['email', 'password'],
+                properties: {
+                  email: { type: 'string', example: 'nuevo@faunacloud.cl' },
+                  password: { type: 'string', example: 'Clave123!' },
+                  rol: { type: 'string', enum: ['admin', 'cliente'], example: 'cliente' }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          201: { description: 'Usuario creado exitosamente' },
+          400: { description: 'Datos o rol inválidos' },
+          401: { description: 'No autorizado' },
+          403: { description: 'Acceso denegado (Rol insuficiente)' }
+        }
       }
     },
-    '/api/usuarios/{id}': {
+    '/api/v1/usuarios/{id}': {
       put: {
         tags: ['Usuarios (Admin)'],
-        summary: 'Modifica el email o rol de un usuario (Solo Administrador)',
-        security: [ { bearerAuth: [] } ],
+        summary: 'Modifica email, rol y opcionalmente contraseña (Solo Administrador)',
+        description: 'Si se envía password no vacía, se encripta y actualiza; si se omite o queda vacía, conserva la contraseña actual.',
+        security: [{ bearerAuth: [] }],
         parameters: [
           {
             in: 'path',
@@ -125,8 +162,9 @@ const swaggerDocument = {
               schema: {
                 type: 'object',
                 properties: {
-                  email: { type: 'string', example: 'nuevo@faunacloud.cl' },
-                  rol: { type: 'string', enum: ['admin', 'cliente'], example: 'admin' }
+                  email: { type: 'string', example: 'editado@faunacloud.cl' },
+                  rol: { type: 'string', enum: ['admin', 'cliente'], example: 'admin' },
+                  password: { type: 'string', example: 'NuevaClave123!' }
                 }
               }
             }
@@ -143,7 +181,7 @@ const swaggerDocument = {
       delete: {
         tags: ['Usuarios (Admin)'],
         summary: 'Elimina un usuario (Solo Administrador)',
-        security: [ { bearerAuth: [] } ],
+        security: [{ bearerAuth: [] }],
         parameters: [
           {
             in: 'path',
@@ -161,7 +199,7 @@ const swaggerDocument = {
         }
       }
     },
-    '/api/servicios': {
+    '/api/v1/servicios': {
       get: {
         tags: ['Catálogo de Servicios'],
         summary: 'Lista todos los servicios veterinarios disponibles (Público)',
@@ -172,7 +210,7 @@ const swaggerDocument = {
       post: {
         tags: ['Catálogo de Servicios'],
         summary: 'Crea un nuevo servicio en el catálogo (Solo Administrador)',
-        security: [ { bearerAuth: [] } ],
+        security: [{ bearerAuth: [] }],
         requestBody: {
           required: true,
           content: {
@@ -196,11 +234,11 @@ const swaggerDocument = {
         }
       }
     },
-    '/api/citas': {
+    '/api/v1/citas': {
       get: {
         tags: ['Gestión de Citas'],
         summary: 'Lista citas (Admin ve todas; Cliente ve solo las suyas)',
-        security: [ { bearerAuth: [] } ],
+        security: [{ bearerAuth: [] }],
         responses: {
           200: { description: 'Lista de citas obtenida' },
           401: { description: 'No autorizado' }
@@ -209,7 +247,7 @@ const swaggerDocument = {
       post: {
         tags: ['Gestión de Citas'],
         summary: 'Agenda una nueva cita (Valida choque de horario 409 Conflict)',
-        security: [ { bearerAuth: [] } ],
+        security: [{ bearerAuth: [] }],
         requestBody: {
           required: true,
           content: {
@@ -219,7 +257,7 @@ const swaggerDocument = {
                 properties: {
                   servicio_id: { type: 'integer', example: 1 },
                   nombre_mascota: { type: 'string', example: 'Firulais' },
-                  fecha: { type: 'string', format: 'date', example: '2026-11-25' },
+                  fecha: { type: 'string', format: 'date', example: '2026-11-30' },
                   hora: { type: 'string', example: '10:30' }
                 }
               }
@@ -234,11 +272,11 @@ const swaggerDocument = {
         }
       }
     },
-    '/api/citas/{id}/cancelar': {
+    '/api/v1/citas/{id}/cancelar': {
       put: {
         tags: ['Gestión de Citas'],
         summary: 'Cancela una cita existente y libera el horario',
-        security: [ { bearerAuth: [] } ],
+        security: [{ bearerAuth: [] }],
         parameters: [
           {
             in: 'path',
@@ -261,18 +299,17 @@ const swaggerDocument = {
 // Activar Swagger UI
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
-// Ruta Principal (Root)
+// Ruta Principal y Health Check
 app.get('/', (req, res) => {
-  res.send('API de FaunaCloud funcionando correctamente. Visita /api-docs para ver la documentación.');
+  res.send('API v1 de FaunaCloud funcionando correctamente. Visita /api-docs para ver la documentación.');
 });
 
-// Ruta de Health Check
-app.get('/api/health', (req, res) => {
-  res.status(200).json({ status: 'OK', message: 'API FaunaCloud funcionando' });
+app.get('/api/v1/health', (req, res) => {
+  res.status(200).json({ status: 'OK', version: 'v1', message: 'API FaunaCloud funcionando' });
 });
 
-// Iniciar Servidor
-app.listen(PORT, () => {
-  console.log(`Servidor corriendo en http://localhost:${PORT}`);
-  console.log(`Documentación disponible en http://localhost:${PORT}/api-docs`);
+// Iniciar Servidor escuchando en toda la red
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`Servidor corriendo en el puerto ${PORT}`);
+  console.log(`Documentación disponible en /api-docs`);
 });

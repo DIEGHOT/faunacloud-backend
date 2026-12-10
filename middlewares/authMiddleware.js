@@ -1,31 +1,35 @@
 const jwt = require('jsonwebtoken');
+const pool = require('../config/db');
 
-const verificarToken = (req, res, next) => {
-    const authHeader = req.headers['authorization'];
-    const token = authHeader && authHeader.split(' ')[1];
+const STAFF = ['admin', 'recepcionista'];
 
-    if (!token) {
-        return res.status(401).json({ error: 'No autorizado. Token no proporcionado.' });
-    }
+// Valida el JWT y consulta el usuario en la base: así un cambio de rol o una
+// cuenta desactivada se aplican de inmediato (no solo al expirar el token).
+const verificarToken = async (req, res, next) => {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1];
+  if (!token) return res.status(401).json({ error: 'No autorizado. Token no proporcionado.' });
 
-    try {
-        const payload = jwt.verify(token, process.env.JWT_SECRET);
-        req.usuario = payload;
-        next();
-    } catch (error) {
-        // ESTA LÍNEA ES NUEVA: Imprimirá el error real en tu terminal
-        console.log("Error al verificar el token:", error.message); 
-        return res.status(401).json({ error: 'No autorizado. Token inválido o expirado.' });
-    }
+  let payload;
+  try {
+    payload = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    return res.status(401).json({ error: 'No autorizado. Token inválido o expirado.' });
+  }
+
+  const { rows } = await pool.query('SELECT id, email, rol, activo FROM usuarios WHERE id = $1', [payload.id]);
+  if (rows.length === 0 || !rows[0].activo) {
+    return res.status(401).json({ error: 'No autorizado. La cuenta no existe o está desactivada.' });
+  }
+  req.usuario = { id: rows[0].id, email: rows[0].email, rol: rows[0].rol };
+  next();
 };
 
-const verificarRol = (rolesPermitidos) => {
-    return (req, res, next) => {
-        if (!req.usuario || !rolesPermitidos.includes(req.usuario.rol)) {
-            return res.status(403).json({ error: 'Acceso denegado. Permisos insuficientes.' });
-        }
-        next();
-    };
+const verificarRol = (rolesPermitidos) => (req, res, next) => {
+  if (!req.usuario || !rolesPermitidos.includes(req.usuario.rol)) {
+    return res.status(403).json({ error: 'Acceso denegado. Permisos insuficientes.' });
+  }
+  next();
 };
 
-module.exports = { verificarToken, verificarRol };
+module.exports = { verificarToken, verificarRol, STAFF };

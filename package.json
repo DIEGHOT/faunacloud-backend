@@ -1,11 +1,12 @@
 {
   "name": "faunacloud-backend",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "API REST de FaunaCloud (Veterinaria San Marcos)",
+  "main": "server.js",
   "scripts": {
     "dev": "nodemon server.js",
-    "start": "node server.js"
+    "start": "node server.js",
+    "db:init": "node scripts/initDb.js"
   },
   "keywords": [],
   "author": "",
@@ -18,7 +19,6 @@
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3",
     "pg": "^8.23.1",
-    "swagger-jsdoc": "^6.3.0",
     "swagger-ui-express": "^5.0.1"
   },
   "devDependencies": {

@@ -1,13 +1,18 @@
-const express = require('express');
-const router = express.Router();
-
-const { listarUsuarios } = require('../controllers/userController');
-const { crearUsuarioAdmin, modificarUsuario, eliminarUsuario } = require('../controllers/authController');
+const router = require('express').Router();
+const c = require('../controllers/usuarioController');
 const { verificarToken, verificarRol } = require('../middlewares/authMiddleware');
 
-router.get('/', verificarToken, verificarRol(['admin']), listarUsuarios);
-router.post('/', verificarToken, verificarRol(['admin']), crearUsuarioAdmin);
-router.put('/:id', verificarToken, verificarRol(['admin']), modificarUsuario);
-router.delete('/:id', verificarToken, verificarRol(['admin']), eliminarUsuario);
+router.use(verificarToken);
+// Perfil propio (cualquier rol autenticado). Debe ir antes de /:id.
+router.get('/me', c.verPerfil);
+router.put('/me', c.actualizarPerfil);
+
+// Administración de usuarios: solo admin (recepcionista recibe 403).
+router.get('/', verificarRol(['admin']), c.listarUsuarios);
+router.post('/', verificarRol(['admin']), c.crearUsuarioAdmin);
+router.put('/:id', verificarRol(['admin']), c.modificarUsuario);
+router.patch('/:id/estado', verificarRol(['admin']), c.cambiarEstado);
+router.delete('/:id', verificarRol(['admin']), c.eliminarUsuario);
+router.get('/:id/citas', verificarRol(['admin']), c.citasDeUsuario);
 
 module.exports = router;

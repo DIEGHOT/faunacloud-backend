@@ -4,14 +4,14 @@ API de **Veterinaria San Marcos** (Caso A · Rancagua). Node.js 20 + Express + P
 
 ## Identificación
 * **Proyecto:** FaunaCloud · DSY1104 Desarrollo Fullstack II (2026-2)
-* **Sección:** [COMPLETAR SECCIÓN]
+* **Sección:** 004D · Equipo N.° 1
 * **Integrantes:** Diego Sanzana (`DIEGHOT`), Benjamín Rojas (`Roshia313`)
-* **Frontend:** https://github.com/DIEGHOT/FaunaCloud — Desplegado en `http://54.225.35.52`
+* **Frontend:** https://github.com/DIEGHOT/FaunaCloud — Desplegado en `http://23.23.47.104`
 * **Documentación del proyecto (Drive):** https://drive.google.com/drive/folders/1CLCxx-GLsm_UA7XmG71Pfqn7-V34J19U?usp=drive_link
 * **Diagrama ER:** https://drive.google.com/drive/folders/1CLCxx-GLsm_UA7XmG71Pfqn7-V34J19U?usp=drive_link — el modelo está en `sql/schema.sql`
 
 ## Swagger / OpenAPI
-* **Producción (AWS EC2):** **`http://54.225.35.52:3000/api-docs`**
+* **Producción (AWS EC2):** **`http://23.23.47.104:3000/api-docs`**
 * **Local:** `http://localhost:3000/api-docs`
 
 La definición vive en `docs/openapi.js`; **cada endpoint nuevo debe agregarse ahí**.
@@ -29,12 +29,12 @@ npm run dev                 # o: npm start
 ```
 
 ### Producción (AWS EC2 Ubuntu + Amazon RDS)
-* **Infraestructura:** Instancia EC2 Ubuntu (`t3.micro`, IP `54.225.35.52`) conectada en la misma VPC a Amazon RDS PostgreSQL (`DB_SSL=true`).
+* **Infraestructura:** Instancia EC2 Ubuntu (`t3.micro`, IP `23.23.47.104`) conectada en la misma VPC a Amazon RDS PostgreSQL (`DB_SSL=true`).
 * **Security Groups:** Puertos `22` (SSH), `80` (HTTP Nginx) y `3000` (API Express) abiertos en EC2; puerto `5432` (PostgreSQL) abierto en RDS para el grupo de seguridad de EC2.
 * **Ejecución con PM2:**
   ```bash
   npm install
-  # Configurar .env con DB_HOST, DB_PASSWORD, DB_SSL=true, JWT_SECRET y CORS_ORIGIN=[http://54.225.35.52](http://54.225.35.52)
+  # Configurar .env con DB_HOST, DB_PASSWORD, DB_SSL=true, JWT_SECRET y CORS_ORIGIN=[http://23.23.47.104](http://23.23.47.104)
   pm2 start server.js --name faunacloud-api
   pm2 save
   ```

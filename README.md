@@ -7,8 +7,8 @@ API de **Veterinaria San Marcos** (Caso A · Rancagua). Node.js 20 + Express + P
 * **Sección:** 004D · Equipo N.° 1
 * **Integrantes:** Diego Sanzana (`DIEGHOT`), Benjamín Rojas (`Roshia313`)
 * **Frontend:** https://github.com/DIEGHOT/FaunaCloud — Desplegado en `http://23.23.47.104`
-* **Documentación del proyecto (Drive):** https://drive.google.com/drive/folders/1CLCxx-GLsm_UA7XmG71Pfqn7-V34J19U?usp=drive_link
-* **Diagrama ER:** https://drive.google.com/drive/folders/1CLCxx-GLsm_UA7XmG71Pfqn7-V34J19U?usp=drive_link — el modelo está en `sql/schema.sql`
+* **Documentación del proyecto (Drive):** https://drive.google.com/drive/folders/1IT02-hOnyh-8oSXoujCFhEJP4lu7KrCz?usp=drive_link
+* **Diagrama ER:** https://drive.google.com/drive/folders/1IT02-hOnyh-8oSXoujCFhEJP4lu7KrCz?usp=drive_link — el modelo está en `sql/schema.sql`
 
 ## Swagger / OpenAPI
 * **Producción (AWS EC2):** **`http://23.23.47.104:3000/api-docs`**
